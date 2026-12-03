@@ -88,7 +88,7 @@ IcareScan bridges paper-based, photographed, or screenshot clinical laboratory r
      feedbackApiUrl: 'https://df.qlzwonline.com/api/SubDev/XfyunOcrService/feedback/'
    }
    ```
-   To use a self-hosted HTTPS relay or institutional OCR backend, update `ocrApiUrl` before packaging.
+  For a self-hosted backend, first ensure its response matches the client parser (Section 4.5), then update `ocrApiUrl` and rebuild the APK.
 
 ### 4.4 Building and Installing the Android Application
 
@@ -112,20 +112,11 @@ IcareScan bridges paper-based, photographed, or screenshot clinical laboratory r
 
 ### 4.5 Deploying a Self-Hosted HTTPS OCR Relay (Optional / Recommended for Institutional Use)
 
-This repository contains the full Android client source; the default relay service is hosted separately. Research teams requiring encrypted HTTPS transit and full institutional control over API credentials can deploy a minimal HTTPS relay server (e.g., behind Nginx/TLS using their own iFLYTEK Open Platform credentials or another OCR engine) implementing the following contract:
+The [`api/`](api/) directory contains the C#/.NET 6 source for an OCR relay using the iFLYTEK API and a MySQL connection for feedback records. The hosted relay used by the released Android app remains a separately operated service. The backend source does not include API credentials, a database, or deployment infrastructure.
 
-- **Request:** `POST` `multipart/form-data` with file field name `image` (`.jpg` / `.jpeg` / `.png` / `.bmp`).
-- **Response (`200 OK`, `application/json`):**
-  ```json
-  {
-    "code": 200,
-    "data": {
-      "code": 0,
-      "data": "{\"document\":[{\"name\":\"markdown\",\"value\":\"# Example Hospital Laboratory Report\\n|Item|Result|\\n|--|--|\\n|WBC|6.5|\"}]}"
-    }
-  }
-  ```
-- Point `ocrApiUrl` in [`src/config.js`](src/config.js) to your `https://...` endpoint and rebuild the APK following Section 4.4.
+To run the backend locally, install the .NET 6 SDK, provide a MySQL connection string and your own iFLYTEK `AppId`, `ApiKey`, and `ApiSecret` through environment variables or a local configuration file, and run `dotnet run --project api/XfyunOcr.Api`. The required setting names are shown in [`api/XfyunOcr.Api/appsettings.example.json`](api/XfyunOcr.Api/appsettings.example.json). Never commit real credentials or patient data. For deployment, place the service behind HTTPS and apply institution-approved access controls.
+
+**Client/backend compatibility:** The released client in `src/pages/plugins/addPage.vue` expects a relay response with an outer `code` of `200` and a nested `data.code` of `0`. The backend source currently returns an outer `code` of `0` and the OCR result in `data`. Thus, changing only `ocrApiUrl` in `src/config.js` is insufficient: adapt the response format or client parser and verify the full upload-to-export flow before using a self-hosted backend.
 
 ---
 
@@ -162,6 +153,9 @@ Icare-scan/
 │   ├── assets/ & static/         # Stylesheets, icon fonts, and static images
 │   ├── uni_modules/ & uview-ui/  # Bundled UniApp & uView UI modules
 │   └── unpackage/res/icons/      # Application launcher icons referenced by manifest.json
+├── api/                          # .NET 6 OCR relay source and blank configuration example
+│   ├── XfyunOcr.sln              # Backend solution
+│   └── XfyunOcr.Api/             # API project, OCR controller, and models
 └── evaluation/                   # De-identified multi-hospital evaluation dataset (187 reports, 3,610 items)
     ├── README.md                 # Dataset schema and audited summary metrics
     ├── evaluation_dataset.csv    # Full item-level evaluation table across 3 hospitals
